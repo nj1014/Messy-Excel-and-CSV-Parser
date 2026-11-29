@@ -9,18 +9,18 @@ import hashlib
 import re
 from math import isnan
 from datetime import datetime
-from fastapi import FastAPI, BackgroundTasks, HTTPException
 from pydantic import BaseModel, field_validator, ConfigDict, ValidationError
 from pathlib import Path
 from google.cloud import bigquery
 from google.cloud import storage
 #import functions_framework
 
-api = FastAPI()
 bq = bigquery.Client()
 pantry = storage.Client()
-table = "rugged-coil-514202-s2.pydantic_parsing_test"
 quarantine = []
+
+
+
 
 schema_field = [bigquery.SchemaField("Transaction_ID", "STRING", mode="REQUIRED"),
     bigquery.SchemaField("Date", "TIMESTAMP", mode="REQUIRED"),
@@ -52,7 +52,9 @@ key_words = {
     }
 
 
-
+class GCS_Bucket_Request(BaseModel):
+    bucket_path: str
+    blob_path: str
 
 class SchemaValidator(BaseModel):  
     Date : datetime
@@ -66,6 +68,11 @@ class SchemaValidator(BaseModel):
     Units: int
     Department : str | None = None
     model_config = ConfigDict(extra='ignore')
+
+    @field_validator('Customer_ID', 'Transaction_ID', mode='before')
+    @classmethod
+    def uppercase(cls, value):
+        return str(value).strip().upper()
 
     @field_validator('Date', mode='before')
     @classmethod
@@ -172,11 +179,11 @@ def find_delimiter(file):
                 return schema_validation(schema_matching(sanitize_columns(c)))
                 
 
-def upload(file_name, file):
+def upload(file_name, file, table):
         table_name = table+"."+file_name
         bq.load_table_from_dataframe(file, table_name, job_config=job_config).result()
 
-def read_data(bucket_name, blob_name):
+def read_data(bucket_name, blob_name, table_name):
     bucket = pantry.bucket(bucket_name) #Retrieves and iterates the contents in the bucket.
     blobby = bucket.list_blobs(prefix=blob_name)
     for file in blobby:
@@ -184,25 +191,30 @@ def read_data(bucket_name, blob_name):
             if "accounts_master" in file.name:
                 job_config2 = bigquery.LoadJobConfig(write_disposition="WRITE_APPEND"
                 )
-                print(table+"."+Path(file.name).stem)
+                print(table_name+"."+Path(file.name).stem)
                 a_m = pd.read_csv(file.open('rb'))
-                bq.load_table_from_dataframe(a_m, table+"."+Path(file.name).stem, job_config=job_config2).result()
+                a_m["Account_Owner_Hashed"] = a_m["Account_Owner"].apply(hash)
+                a_m["Account_ID"] = a_m["Account_ID"].astype(str).str.upper()
+                a_m = a_m.drop(columns=["Account_Owner"])
+                bq.load_table_from_dataframe(a_m, table_name+"."+Path(file.name).stem, job_config=job_config2).result()
             try:
                 file_name = Path(file.name).stem
                 if (file.name.endswith(".xlsx") or file.name.endswith(".xls")):
                     file = find_data_excel(file)
                 elif (file.name.endswith(".csv")):
                     file = find_delimiter(file)
-                upload(file_name, file)
+                upload(file_name, file, table_name)
             except Exception as e:
-                print(f"Error processing file {file.name}: {e}")
+                print(f"Error processing file {file_name}: {e}")
 
-
+def hash(value):
+    value = hashlib.sha256(str(value).encode('utf-8')).hexdigest()
+    return value
 stringgg = """@functions_framework.cloud_event
 def new_file(cloud_event):
     data = cloud_event.data
     read_data(data["bucket"], data["name"])
 """
 
-read_data("parserbucket103982", "google_fde_messy_client_migration")
+#read_data("parserbucket103982", "google_fde_messy_client_migration", "rugged-coil-514202-s2.pydantic_parsing_test")
 print(quarantine)
