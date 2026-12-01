@@ -127,11 +127,11 @@ def schema_matching(data):
 
 def schema_validation(file):
     file = file.where(pd.notnull(file), None) #can use pd.notnull() even though it's an alias of pd.notna()
-    records = file.to_dict(orient="records")
     valid_row = []
 
-    for row_index, row in enumerate(records, start=1): #Using itertuples after i get this working
+    for row_index, row in enumerate(file.itertuples(index=False), start=1): #Itertuples iterates over rows instead of the entire frame
         try: 
+            row = row._asdict()  # Convert namedtuple to dictionary
             validated_data = SchemaValidator.model_validate(row)
             valid_row.append(validated_data)
         except ValidationError as error:
@@ -186,6 +186,7 @@ def upload(file_name, file, table):
 def read_data(bucket_name, blob_name, table_name):
     bucket = pantry.bucket(bucket_name) #Retrieves and iterates the contents in the bucket.
     blobby = bucket.list_blobs(prefix=blob_name)
+    file_batch = []
     for file in blobby:
         if (not file.name.endswith("/") and not file.name.endswith(".DS_Store") and not file.name.endswith("audit_ground_truth.csv")):
             if "accounts_master" in file.name:
@@ -201,11 +202,16 @@ def read_data(bucket_name, blob_name, table_name):
                 file_name = Path(file.name).stem
                 if (file.name.endswith(".xlsx") or file.name.endswith(".xls")):
                     file = find_data_excel(file)
+                    #file_batch.append(file)
                 elif (file.name.endswith(".csv")):
                     file = find_delimiter(file)
+                    #file_batch.append(file)
                 upload(file_name, file, table_name)
             except Exception as e:
                 print(f"Error processing file {file_name}: {e}")
+    #if file_batch:
+    #    batch = pd.concat(file_batch, ignore_index=True)
+    #    upload("master_file", batch, table_name)
 
 def hash(value):
     value = hashlib.sha256(str(value).encode('utf-8')).hexdigest()
@@ -216,5 +222,12 @@ def new_file(cloud_event):
     read_data(data["bucket"], data["name"])
 """
 
-#read_data("parserbucket103982", "google_fde_messy_client_migration", "rugged-coil-514202-s2.pydantic_parsing_test")
+read_data("parserbucket103982", "google_fde_messy_client_migration", "rugged-coil-514202-s2.nonbatch_process_test")
 print(quarantine)
+#With the batch it's: python parser.py  22.34s user 3.43s system 4% cpu 9:58.21 total
+#Without the batch (previous method) 26.02s user 4.10s system 5% cpu 9:34.02 total
+#With the batch number 2: python parser.py  21.76s user 3.66s system 4% cpu 8:53.32 total
+#Without the batch number 2: 
+#Guess the idiot who didn't optimize the server closest to home
+#BATCH RUN: python parser.py  19.67s user 2.77s system 22% cpu 1:39.41 total
+#NONBATCH RUN: python parser.py  22.22s user 3.45s system 5% cpu 8:00.35 total
