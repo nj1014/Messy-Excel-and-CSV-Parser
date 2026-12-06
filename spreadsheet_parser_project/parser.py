@@ -7,6 +7,7 @@
 import pandas as pd
 import hashlib
 import re
+import rag #Using function from my genai script
 from math import isnan
 from datetime import datetime
 from pydantic import BaseModel, field_validator, ConfigDict, ValidationError
@@ -31,7 +32,8 @@ schema_field = [bigquery.SchemaField("Transaction_ID", "STRING", mode="REQUIRED"
     bigquery.SchemaField("Department", "STRING", mode="NULLABLE"), 
     bigquery.SchemaField("Region", "STRING", mode="NULLABLE"),
     bigquery.SchemaField("Product_SKU", "STRING", mode="NULLABLE"),
-    bigquery.SchemaField("Status", "STRING", mode="NULLABLE")
+    bigquery.SchemaField("Status", "STRING", mode="NULLABLE"),
+    bigquery.SchemaField("Vector", "FLOAT64", mode="REPEATED") #Repeated treats this column like an array since there's no default array type.
     ]
 
 job_config = bigquery.LoadJobConfig(write_disposition="WRITE_TRUNCATE", schema=schema_field)
@@ -121,7 +123,6 @@ def schema_matching(data):
                 data["Units"] = (data["Units"].astype(str).str.replace(r"[^0-9.]", "", regex=True))
                 data["Units"] = pd.to_numeric(data["Units"], errors="coerce")
                 data["Unit_Price_USD"] = data["Total_Amount_USD"] / data["Units"]
-                        
         return data
 
 
@@ -183,7 +184,7 @@ def upload(file_name, file, table):
         table_name = table+"."+file_name
         bq.load_table_from_dataframe(file, table_name, job_config=job_config).result()
 
-def read_data(bucket_name, blob_name, table_name):
+def read_data(bucket_name, blob_name, table_name, batch):
     bucket = pantry.bucket(bucket_name) #Retrieves and iterates the contents in the bucket.
     blobby = bucket.list_blobs(prefix=blob_name)
     file_batch = []
@@ -202,16 +203,20 @@ def read_data(bucket_name, blob_name, table_name):
                 file_name = Path(file.name).stem
                 if (file.name.endswith(".xlsx") or file.name.endswith(".xls")):
                     file = find_data_excel(file)
-                    #file_batch.append(file)
+                    if batch == True:
+                        file_batch.append(file)
                 elif (file.name.endswith(".csv")):
                     file = find_delimiter(file)
-                    #file_batch.append(file)
-                upload(file_name, file, table_name)
+                    if batch == True:
+                        file_batch.append(file)
+                if batch == False:
+                    upload(file_name, file, table_name)
             except Exception as e:
                 print(f"Error processing file {file_name}: {e}")
-    #if file_batch:
-    #    batch = pd.concat(file_batch, ignore_index=True)
-    #    upload("master_file", batch, table_name)
+    if file_batch and batch == True:
+        batch = pd.concat(file_batch, ignore_index=True)
+        batch["Vector"] = None
+        upload("master_file", batch, table_name)
 
 def hash(value):
     value = hashlib.sha256(str(value).encode('utf-8')).hexdigest()
@@ -222,7 +227,7 @@ def new_file(cloud_event):
     read_data(data["bucket"], data["name"])
 """
 
-read_data("parserbucket103982", "google_fde_messy_client_migration", "rugged-coil-514202-s2.nonbatch_process_test")
+read_data("parserbucket103982", "google_fde_messy_client_migration", "rugged-coil-514202-s2.vector_test", batch=True)
 print(quarantine)
 #With the batch it's: python parser.py  22.34s user 3.43s system 4% cpu 9:58.21 total
 #Without the batch (previous method) 26.02s user 4.10s system 5% cpu 9:34.02 total
