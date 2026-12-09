@@ -87,9 +87,3 @@ def question(user_question: str, top_k: int):
     context = format_context(rows)
     answer = response(user_question, context)
     return {"answer": answer, "matches": rows}
-
-if __name__ == "__main__":
-  sample_q = "Show me transactions with high total amounts (greatest to least) and their customer IDs and the department either being cloud_billing or customer_success. If there are missing values, skip them."
-  out = question(sample_q, top_k=1000)
-  print("ANSWER:\n", out["answer"])
-  #print("\nMATCHED ROWS:\n", out["matches"])

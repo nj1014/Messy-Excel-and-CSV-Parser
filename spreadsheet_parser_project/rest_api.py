@@ -10,6 +10,8 @@ class input_validation(BaseModel):
     destination: str
     batch: bool | None = True
 
+class retrieval_input(BaseModel):
+    user_question: str
 
 @api.get('/')
 def get_root():
@@ -34,14 +36,12 @@ def file_validate(request: input_validation, background: BackgroundTasks):
 #"rugged-coil-514202-s2.pydantic_parsing_test"
 
 @api.post("/retrieve")
-def retrieve_data(user_question: str, context: str, background: BackgroundTasks):
+def retrieve_data(request: retrieval_input, background: BackgroundTasks):
     try:
-        background.add_task(rag.retrieve)
-        from rag import rag_generation
-        response = rag_generation(user_question, context)
+        background.add_task(rag.question, user_question=request.user_question, top_k=1000)
         return {
-            "status": "success",
-            "message": response
+            "status": "SUCCESS",
+            "message": "YOUR DATA HAS BEEN RETRIEVED SUCCESSFULLY"
         }
     except HTTPException as e:
         raise HTTPException(status_code=500, detail=str(e))

@@ -7,7 +7,6 @@
 import pandas as pd
 import hashlib
 import re
-import rag #Using function from my genai script
 from math import isnan
 from datetime import datetime
 from pydantic import BaseModel, field_validator, ConfigDict, ValidationError
@@ -226,8 +225,7 @@ def new_file(cloud_event):
     data = cloud_event.data
     read_data(data["bucket"], data["name"])
 """
-
-read_data("parserbucket103982", "google_fde_messy_client_migration", "rugged-coil-514202-s2.vector_test", batch=True)
+#read_data("parserbucket103982", "google_fde_messy_client_migration", "rugged-coil-514202-s2.vector_test", batch=True)
 print(quarantine)
 #With the batch it's: python parser.py  22.34s user 3.43s system 4% cpu 9:58.21 total
 #Without the batch (previous method) 26.02s user 4.10s system 5% cpu 9:34.02 total
