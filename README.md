@@ -1,2 +1,4 @@
 # parser-practice-personal
-This is a spreadsheet parser I made on my own to apply what I've learned while studying the necessary skills for my future.
+DISCLAIMER: PROJECT IS STILL IN DEVELOPMENT
+
+This is project aims to show what I've learned while studying for roles involving Forward Deployed Engineering and Software Engineering.
