@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+pydantic
+google-cloud-bigquery
+google-genai
+google-cloud-storage
+pandas
+openpyxl
