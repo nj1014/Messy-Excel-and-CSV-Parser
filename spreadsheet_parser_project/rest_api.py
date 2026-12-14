@@ -1,4 +1,5 @@
 from fastapi import FastAPI, HTTPException, BackgroundTasks
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 import parser
 import retrieval as rag
@@ -14,8 +15,8 @@ class retrieval_input(BaseModel):
     user_question: str
 
 @api.get('/')
-def get_root():
-    return {"message": "Hello!"}
+def get_docs():
+    return RedirectResponse(url='/docs')
 
 @api.post("/parse")
 def file_validate(request: input_validation, background: BackgroundTasks):
@@ -38,7 +39,7 @@ def file_validate(request: input_validation, background: BackgroundTasks):
 @api.post("/retrieve")
 def retrieve_data(request: retrieval_input):
     try:
-        response = rag.question(user_question=request.user_question, top_k=100)
+        response = rag.question(user_question=request.user_question, top_k=5)
         return {
             "status": "SUCCESS",
             "message": "YOUR DATA HAS BEEN RETRIEVED SUCCESSFULLY",

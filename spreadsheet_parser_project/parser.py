@@ -19,9 +19,6 @@ bq = bigquery.Client()
 pantry = storage.Client()
 quarantine = []
 
-
-
-
 schema_field = [bigquery.SchemaField("Transaction_ID", "STRING", mode="REQUIRED"),
     bigquery.SchemaField("Date", "TIMESTAMP", mode="REQUIRED"),
     bigquery.SchemaField("Customer_ID", "STRING", mode="REQUIRED"),
@@ -124,7 +121,6 @@ def schema_matching(data):
                 data["Unit_Price_USD"] = data["Total_Amount_USD"] / data["Units"]
         return data
 
-
 def schema_validation(file):
     file = file.where(pd.notnull(file), None) #can use pd.notnull() even though it's an alias of pd.notna()
     valid_row = []
@@ -162,7 +158,6 @@ def find_data_excel(file):
                 return schema_validation(schema_matching(sanitize_columns(c)))
     return pd.DataFrame()
 
-
 def find_delimiter(file):
     with file.open('r', encoding="utf-8") as f:
         skip = 0
@@ -178,7 +173,6 @@ def find_delimiter(file):
                 c = pd.read_csv(file.open("rb"), sep=sep, skiprows=skip, encoding="utf-8") #Delimiter is found, so read it as bytes for proper parsing.
                 return schema_validation(schema_matching(sanitize_columns(c)))
                 
-
 def upload(file_name, file, table):
         table_name = table+"."+file_name
         bq.load_table_from_dataframe(file, table_name, job_config=job_config).result()
@@ -220,11 +214,7 @@ def read_data(bucket_name, blob_name, table_name, batch):
 def hash(value):
     value = hashlib.sha256(str(value).encode('utf-8')).hexdigest()
     return value
-stringgg = """@functions_framework.cloud_event
-def new_file(cloud_event):
-    data = cloud_event.data
-    read_data(data["bucket"], data["name"])
-"""
+
 #read_data("parserbucket103982", "google_fde_messy_client_migration", "rugged-coil-514202-s2.vector_test", batch=True)
 print(quarantine)
 #With the batch it's: python parser.py  22.34s user 3.43s system 4% cpu 9:58.21 total

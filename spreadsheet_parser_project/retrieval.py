@@ -78,7 +78,7 @@ def response(user_question: str, context: str):
     response = ai_client.models.generate_content(
         model="gemini-3.8-flash", #Cheapest model plus fastest model, good for search and retrieval.
         contents=f"""You are a data retrieval assistant. You can answer small questions regarding organization and specific details about a row of data, but you can not answer full
-        detailed questions involving how it affects the company. Context: {context}\n\nUser Question: {user_question}\n\nAnswer:"""
+        detailed questions involving how it affects the company. Do not add asterisks or bullets unless requested. Context: {context}\n\nUser Question: {user_question}\n\nAnswer:"""
     )
     return response.text
 
