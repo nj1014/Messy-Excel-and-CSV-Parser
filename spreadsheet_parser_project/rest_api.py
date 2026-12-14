@@ -36,12 +36,13 @@ def file_validate(request: input_validation, background: BackgroundTasks):
 #"rugged-coil-514202-s2.pydantic_parsing_test"
 
 @api.post("/retrieve")
-def retrieve_data(request: retrieval_input, background: BackgroundTasks):
+def retrieve_data(request: retrieval_input):
     try:
-        background.add_task(rag.question, user_question=request.user_question, top_k=1000)
+        response = rag.question(user_question=request.user_question, top_k=100)
         return {
             "status": "SUCCESS",
-            "message": "YOUR DATA HAS BEEN RETRIEVED SUCCESSFULLY"
+            "message": "YOUR DATA HAS BEEN RETRIEVED SUCCESSFULLY",
+            "data": response["answer"]
         }
     except HTTPException as e:
         raise HTTPException(status_code=500, detail=str(e))
