@@ -3,6 +3,7 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 import parser
 import retrieval as rag
+from google import genai
 
 api = FastAPI()
 class input_validation(BaseModel):
@@ -13,6 +14,8 @@ class input_validation(BaseModel):
 
 class retrieval_input(BaseModel):
     user_question: str
+    project_id: str
+    location : str
 
 @api.get('/')
 def get_docs():
@@ -39,7 +42,7 @@ def file_validate(request: input_validation, background: BackgroundTasks):
 @api.post("/retrieve")
 def retrieve_data(request: retrieval_input):
     try:
-        response = rag.question(user_question=request.user_question, top_k=5)
+        response = rag.question(user_question=request.user_question, top_k=5, ai_client = genai.Client(vertexai=True, project=request.project_id, location=request.location))
         return {
             "status": "SUCCESS",
             "message": "YOUR DATA HAS BEEN RETRIEVED SUCCESSFULLY",

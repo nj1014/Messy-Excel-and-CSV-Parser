@@ -1,6 +1,5 @@
 from google import genai
 from google.cloud import bigquery
-ai_client = genai.Client(vertexai=True, project="rugged-coil-514202-s2", location="global")
 
 sql_search = """
 SELECT 
@@ -74,7 +73,7 @@ def format_context(rows):
         f"Product SKU: {row['Product_SKU']}, \n")
     return context
 
-def response(user_question: str, context: str):
+def response(user_question: str, context: str, ai_client : genai.Client):
     response = ai_client.models.generate_content(
         model="gemini-3.8-flash", #Cheapest model plus fastest model, good for search and retrieval.
         contents=f"""You are a data retrieval assistant. You can answer small questions regarding organization and specific details about a row of data, but you can not answer full

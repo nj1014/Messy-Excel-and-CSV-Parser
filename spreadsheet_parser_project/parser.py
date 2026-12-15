@@ -215,7 +215,6 @@ def hash(value):
     value = hashlib.sha256(str(value).encode('utf-8')).hexdigest()
     return value
 
-#read_data("parserbucket103982", "google_fde_messy_client_migration", "rugged-coil-514202-s2.vector_test", batch=True)
 print(quarantine)
 #With the batch it's: python parser.py  22.34s user 3.43s system 4% cpu 9:58.21 total
 #Without the batch (previous method) 26.02s user 4.10s system 5% cpu 9:34.02 total
