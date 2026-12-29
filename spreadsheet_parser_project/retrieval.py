@@ -84,5 +84,5 @@ def response(user_question: str, context: str, ai_client : genai.Client):
 def question(user_question: str, top_k: int):
     rows = row_retrieval(user_question, top_k)
     context = format_context(rows)
-    answer = response(user_question, context)
+    answer = response(user_question, context, genai.Client(vertexai=True, project="rugged-coil-514202-s2", location="global"))
     return {"answer": answer, "matches": rows}

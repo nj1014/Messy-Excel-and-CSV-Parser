@@ -13,6 +13,7 @@ from pydantic import BaseModel, field_validator, ConfigDict, ValidationError
 from pathlib import Path
 from google.cloud import bigquery
 from google.cloud import storage
+from google.api_core.exceptions import NotFound, PreconditionFailed
 #import functions_framework
 
 bq = bigquery.Client()
@@ -29,8 +30,31 @@ schema_field = [bigquery.SchemaField("Transaction_ID", "STRING", mode="REQUIRED"
     bigquery.SchemaField("Region", "STRING", mode="NULLABLE"),
     bigquery.SchemaField("Product_SKU", "STRING", mode="NULLABLE"),
     bigquery.SchemaField("Status", "STRING", mode="NULLABLE"),
-    bigquery.SchemaField("Vector", "FLOAT64", mode="REPEATED") #Repeated treats this column like an array since there's no default array type.
+    #bigquery.SchemaField("Vector", "FLOAT64", mode="REPEATED") #Repeated treats this column like an array since there's no default array type.
     ]
+
+vectorization_query = """
+UPDATE `rugged-coil-514202-s2.vector_test.master_file` as mf
+SET Vector = generated.embedding
+FROM AI.GENERATE_EMBEDDING(
+  MODEL `rugged-coil-514202-s2.vector_test.gemini_embedding_model`,(
+    SELECT
+      Transaction_ID,
+      CONCAT(
+          'Transaction ID: ', Transaction_ID,
+          'Date: ', CAST(DATE AS STRING),
+          'Customer ID: ', Customer_ID,
+          'Units: ', CAST(Units AS STRING),
+          'Price Per Unit (USD): ', CAST(Unit_Price_USD AS STRING),
+          'Total Price (USD): ', CAST(Total_Amount_USD AS STRING)
+        ) AS content
+    FROM `rugged-coil-514202-s2.vector_test.master_file`
+    
+  ),
+  STRUCT(768 AS output_dimensionality)
+) AS generated
+WHERE mf.Transaction_ID = generated.Transaction_ID;
+"""
 
 job_config = bigquery.LoadJobConfig(write_disposition="WRITE_TRUNCATE", schema=schema_field)
 
@@ -176,6 +200,7 @@ def find_delimiter(file):
 def upload(file_name, file, table):
         table_name = table+"."+file_name
         bq.load_table_from_dataframe(file, table_name, job_config=job_config).result()
+        bq.query(vectorization_query)
 
 def read_data(bucket_name, blob_name, table_name, batch):
     bucket = pantry.bucket(bucket_name) #Retrieves and iterates the contents in the bucket.
@@ -214,6 +239,25 @@ def read_data(bucket_name, blob_name, table_name, batch):
 def hash(value):
     value = hashlib.sha256(str(value).encode('utf-8')).hexdigest()
     return value
+
+def upload_file(file, bucket_name, blob_name):
+    try:
+            bucket = pantry.bucket(bucket_name)
+            blob = bucket.blob(blob_name)
+            if not bucket.exists():
+                #raise ValueError(f"Bucket '{bucket.name}' does not exist.")
+                print("error")
+            elif blob.exists():
+                raise ValueError(f"Blob '{blob_name}' already exists inside of {bucket.name}.")
+            else:
+                stream = getattr(file, "file", file)
+                stream.seek(0)
+                blob.upload_from_file(stream, if_generation_match=0)
+    except ValueError as e:
+            print("Try again")
+    except NotFound as n:
+            print("Destination not found, try fixing destination.")
+
 
 print(quarantine)
 #With the batch it's: python parser.py  22.34s user 3.43s system 4% cpu 9:58.21 total
